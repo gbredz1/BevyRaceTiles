@@ -17,7 +17,7 @@ pub fn keyboard_input(
     button_input: Res<ButtonInput<KeyCode>>,
     mut query: Query<&mut CarControls, With<Player>>,
 ) {
-    let mut controls = match query.get_single_mut() {
+    let mut controls = match query.single_mut() {
         Ok(x) => x,
         Err(_) => return,
     };

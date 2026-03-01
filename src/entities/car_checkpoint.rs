@@ -1,14 +1,14 @@
-use super::checkpoint::CheckpointEvent;
 use crate::entities::car::CarControls;
+use crate::entities::checkpoint::CheckpointMessage;
 use crate::level::LevelProperties;
 use bevy::prelude::*;
-use bevy::utils::HashSet;
+use std::collections::HashSet;
 
 pub(crate) struct CarCheckpointPlugin;
 
 impl Plugin for CarCheckpointPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(SpawnScene, put_on_cars)
+        app.add_systems(PostStartup, put_on_cars)
             .add_systems(Update, update);
     }
 }
@@ -41,7 +41,7 @@ fn put_on_cars(
 }
 
 fn update(
-    mut events: EventReader<CheckpointEvent>,
+    mut events: MessageReader<CheckpointMessage>,
     mut query: Query<&mut CheckpointTracker>,
 ) {
     for event in &mut events.read() {

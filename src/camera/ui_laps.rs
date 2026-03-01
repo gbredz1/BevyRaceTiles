@@ -79,7 +79,7 @@ fn update(
     mut query: Query<&mut TextSpan, With<LapsText>>,
     trackers: Query<&CheckpointTracker, With<Player>>,
 ) {
-    let tracker = match trackers.get_single() {
+    let tracker = match trackers.single() {
         Ok(x) => x,
         Err(_) => return,
     };

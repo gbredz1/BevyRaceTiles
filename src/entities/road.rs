@@ -1,5 +1,5 @@
+use avian2d::prelude::*;
 use bevy::prelude::*;
-use bevy_rapier2d::prelude::*;
 
 use super::car::CarStates;
 use super::car_wheels::CarWheel;
@@ -15,23 +15,20 @@ impl Plugin for RoadPlugin {
 pub struct Road;
 
 fn update_car_on_road(
-    rapier_context: ReadDefaultRapierContext,
     mut cars: Query<(&mut CarStates, &Children)>,
-    wheels: Query<&CarWheel>,
-    roads: Query<(&mut Road, Entity)>,
+    wheels: Query<(&CarWheel, &CollidingEntities)>,
+    roads: Query<Entity, With<Road>>,
 ) {
     for (mut car, children) in cars.iter_mut() {
         car.on_road = false;
 
-        for &child in children.iter() {
-            if wheels.get(child).is_err() {
-                continue; // not a wheel
-            }
+        for child in children.iter() {
+            let Ok((_, colliding)) = wheels.get(child) else {
+                continue;
+            };
 
-            for (_, road_entity) in roads.iter() {
-                if rapier_context.intersection_pair(child, road_entity)
-                    == Some(true)
-                {
+            for road_entity in roads.iter() {
+                if colliding.contains(&road_entity) {
                     car.on_road = true;
                 }
             }

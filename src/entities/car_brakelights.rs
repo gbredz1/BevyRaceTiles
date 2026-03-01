@@ -54,11 +54,11 @@ fn put_on_cars(
 }
 
 fn update(
-    mut query: Query<(&mut Visibility, &Parent), With<BrakeLight>>,
+    mut query: Query<(&mut Visibility, &ChildOf), With<BrakeLight>>,
     controls_query: Query<&CarControls, Changed<CarControls>>,
 ) {
     for (mut visibility, parent) in &mut query {
-        let Ok(controls) = controls_query.get(parent.get()) else {
+        let Ok(controls) = controls_query.get(parent.0) else {
             return;
         };
 

@@ -81,7 +81,7 @@ fn update_controls(
     controls_query: Query<&CarControls, With<Player>>,
 ) {
     for mut text in &mut text_query {
-        if let Ok(controls) = controls_query.get_single() {
+        if let Ok(controls) = controls_query.single() {
             **text = format!(
                 "gaz={0:.2} brake={1:.2} steering={2:.2}",
                 controls.gaz, controls.hand_brake, controls.steering
@@ -97,7 +97,7 @@ fn update_road(
     mut text_query: Query<&mut TextSpan, With<RoadText>>,
     cars: Query<&CarStates, With<Player>>,
 ) {
-    let car: &CarStates = match cars.get_single() {
+    let car: &CarStates = match cars.single() {
         Ok(x) => x,
         Err(_) => return,
     };
@@ -114,7 +114,7 @@ fn update_speed(
     states_query: Query<&CarStates, With<Player>>,
     mut query: Query<&mut TextSpan, With<SpeedText>>,
 ) {
-    let player_states: &CarStates = match states_query.get_single() {
+    let player_states: &CarStates = match states_query.single() {
         Ok(x) => x,
         Err(_) => return,
     };

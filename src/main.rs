@@ -28,7 +28,7 @@ fn default_plugins(app: &mut App) {
         WindowPlugin {
             primary_window: Some(Window {
                 title: "Bevy Race with some tiles".into(),
-                resolution: (1280., 700.).into(),
+                resolution: (1280, 700).into(),
                 ..default()
             }),
             ..default()

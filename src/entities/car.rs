@@ -1,5 +1,5 @@
+use avian2d::prelude::*;
 use bevy::prelude::*;
-use bevy_rapier2d::prelude::*;
 
 pub(crate) struct CarPlugin;
 
@@ -12,13 +12,13 @@ impl Plugin for CarPlugin {
 
 #[derive(Bundle)]
 pub struct CarBundle {
-    #[bundle()]
     pub sprite: Sprite,
     pub body: RigidBody,
-    pub velocity: Velocity,
+    pub linear_velocity: LinearVelocity,
+    pub angular_velocity: AngularVelocity,
     pub color: CarColor,
-    pub mass: ColliderMassProperties,
-    pub damping: Damping,
+    pub mass: Mass,
+    pub linear_damping: LinearDamping,
     pub state: CarStates,
     pub controls: CarControls,
 }
@@ -26,12 +26,13 @@ pub struct CarBundle {
 impl Default for CarBundle {
     fn default() -> Self {
         Self {
-            sprite: Default::default(),
+            sprite: Sprite::default(),
             body: RigidBody::Dynamic,
-            velocity: Velocity::zero(),
+            linear_velocity: LinearVelocity::ZERO,
+            angular_velocity: AngularVelocity::ZERO,
             color: CarColor::Red,
-            mass: ColliderMassProperties::Density(50.0),
-            damping: Damping::default(),
+            mass: Mass(50.0),
+            linear_damping: LinearDamping(0.0),
             state: CarStates::default(),
             controls: CarControls::default(),
         }
@@ -133,60 +134,68 @@ pub(crate) fn car_driving(
     mut query: Query<(
         &CarControls,
         &Transform,
-        &mut Velocity,
-        &mut Damping,
+        &mut LinearVelocity,
+        &mut AngularVelocity,
+        &mut LinearDamping,
         &mut CarStates,
     )>,
 ) {
-    for (controls, transform, mut velocity, mut damping, mut car) in &mut query
+    for (
+        controls,
+        transform,
+        mut linear_velocity,
+        mut angular_velocity,
+        mut linear_damping,
+        mut car,
+    ) in &mut query
     {
         let mut drift_factor = car.drift_factor;
 
         // Acceleration operations
         // Apply acceleration force in the vehicle's direction
-        velocity.linvel += controls.gaz
+        linear_velocity.0 += controls.gaz
             * car.gaz_factor
             * transform.up().truncate()
             * time.delta_secs();
 
         // Limit maximum vehicle speed
-        velocity.linvel = velocity.linvel.clamp_length_max(car.max_speed);
+        linear_velocity.0 = linear_velocity.0.clamp_length_max(car.max_speed);
 
         // Engine brake
         // If no acceleration command is active, apply engine braking
         if controls.gaz == 0.0 {
-            damping.linear_damping = 0.5;
+            linear_damping.0 = 0.5;
         } else {
-            damping.linear_damping = 0.0;
+            linear_damping.0 = 0.0;
         }
         // Add additional damping based on the surface type
-        damping.linear_damping += car.damping_add;
+        linear_damping.0 += car.damping_add;
 
         // Forward and backward braking
         // Detect braking when input is opposite to a movement direction
         let brake = (controls.gaz < 0.0 && car.speed > 0.0)
             || (controls.gaz > 0.0 && car.speed < 0.0);
         if brake {
-            damping.linear_damping = controls.gaz.abs() * 4.0;
+            linear_damping.0 = controls.gaz.abs() * 4.0;
         }
         car.brake = true;
 
         // Hand brake
         // Increase damping and drift factor to simulate stronger braking
         if controls.hand_brake > 0.0 {
-            damping.linear_damping = controls.hand_brake * 5.0;
+            linear_damping.0 = controls.hand_brake * 5.0;
             drift_factor = 0.99;
         }
 
         // Calculate current vehicle speed
-        car.speed = velocity.linvel.dot(transform.up().truncate());
+        car.speed = linear_velocity.0.dot(transform.up().truncate());
 
         // Steering operations
         // Minimum speed factor to prevent rotation while stationary
         let min_speed_factor = if car.speed.abs() > 25.0 { 1.0 } else { 0.0 };
         // Reverse factor for backward movement
         let reverse_factor = if car.speed > 0.0 { 1.0 } else { -1.0 };
-        velocity.angvel = controls.steering
+        angular_velocity.0 = controls.steering
             * car.turn_factor
             * reverse_factor
             * min_speed_factor
@@ -195,19 +204,19 @@ pub(crate) fn car_driving(
         // Lateral velocity calculation
         // Decompose velocity into a forward/backward component
         let forward_velocity = transform.up().truncate()
-            * velocity.linvel.dot(transform.up().truncate());
+            * linear_velocity.0.dot(transform.up().truncate());
 
         // Decompose velocity into lateral component
         let right_velocity = transform.right().truncate()
-            * velocity.linvel.dot(transform.right().truncate());
+            * linear_velocity.0.dot(transform.right().truncate());
 
         // Adjust lateral velocity according to the desired drift factor
-        velocity.linvel = forward_velocity + right_velocity * drift_factor;
+        linear_velocity.0 = forward_velocity + right_velocity * drift_factor;
 
         // Round to 0.01
         // If velocity is very low, consider it zero to prevent sliding
-        if velocity.linvel.length() < 0.01 {
-            velocity.linvel = Vec2::ZERO;
+        if linear_velocity.0.length() < 0.01 {
+            linear_velocity.0 = Vec2::ZERO;
         }
     }
 }

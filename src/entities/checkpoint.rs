@@ -1,5 +1,5 @@
+use avian2d::prelude::*;
 use bevy::prelude::*;
-use bevy_rapier2d::prelude::*;
 
 use super::car::CarStates;
 
@@ -8,12 +8,12 @@ pub(crate) struct CheckpointPlugin;
 impl Plugin for CheckpointPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Update, checkpoint);
-        app.add_event::<CheckpointEvent>();
+        app.add_message::<CheckpointMessage>();
     }
 }
 
-#[derive(Event, Debug)]
-pub(crate) struct CheckpointEvent {
+#[derive(Message, Debug)]
+pub(crate) struct CheckpointMessage {
     pub car: Entity,
     pub checkpoint: usize,
 }
@@ -22,28 +22,29 @@ pub(crate) struct CheckpointEvent {
 pub(crate) struct Checkpoint(pub usize);
 
 fn checkpoint(
-    mut events: EventReader<CollisionEvent>,
+    mut collision_events: MessageReader<CollisionStart>,
     cars: Query<&mut CarStates>,
     checkpoints: Query<&Checkpoint>,
-    mut event_writer: EventWriter<CheckpointEvent>,
+    mut event_writer: MessageWriter<CheckpointMessage>,
 ) {
-    for event in &mut events.read() {
-        if let CollisionEvent::Started(entity_a, entity_b, _) = event {
-            let (car, checkpoint) = match (
-                (cars.contains(*entity_a), checkpoints.get(*entity_b)),
-                (cars.contains(*entity_b), checkpoints.get(*entity_a)),
-            ) {
-                ((true, Ok(checkpoint)), _) => (*entity_a, checkpoint),
-                (_, (true, Ok(checkpoint))) => (*entity_b, checkpoint),
-                (_, _) => continue,
-            };
+    for event in collision_events.read() {
+        let entity_a = event.collider1;
+        let entity_b = event.collider2;
 
-            event_writer.send(CheckpointEvent {
-                car,
-                checkpoint: checkpoint.0,
-            });
+        let (car, checkpoint) = match (
+            (cars.contains(entity_a), checkpoints.get(entity_b)),
+            (cars.contains(entity_b), checkpoints.get(entity_a)),
+        ) {
+            ((true, Ok(checkpoint)), _) => (entity_a, checkpoint),
+            (_, (true, Ok(checkpoint))) => (entity_b, checkpoint),
+            _ => continue,
+        };
 
-            debug!("checkpoint event: {:?} x {:?}", car, checkpoint);
-        }
+        event_writer.write(CheckpointMessage {
+            car,
+            checkpoint: checkpoint.0,
+        });
+
+        debug!("checkpoint event: {:?} x {:?}", car, checkpoint);
     }
 }
